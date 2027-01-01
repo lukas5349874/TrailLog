@@ -136,7 +136,7 @@
             </div>
             <div>
                 <h1 class="text-lg font-bold tracking-tight text-[#1C1C1E] leading-tight">TrailLog</h1>
-                <p id="header-user-label" class="text-xs font-medium text-[#6C6C70]">Dein MTB Logbuch</p>
+                <p class="text-xs font-medium text-[#6C6C70]">Dein MTB Logbuch</p>
             </div>
         </div>
         <div>
@@ -236,15 +236,6 @@
 
                 <!-- Dunkelheit & Notizen Card -->
                 <div class="ios-card p-4 space-y-4">
-                    <div>
-                        <label class="block text-xs font-semibold text-[#6C6C70] uppercase tracking-wider mb-1.5">
-                            Mitfahrer <span class="text-gray-400 font-normal normal-case">(optional – trägt die Fahrt bei beiden ein)</span>
-                        </label>
-                        <div id="ride-companions-container" class="flex flex-wrap gap-2">
-                            <!-- Dynamisch per JS befüllt -->
-                        </div>
-                    </div>
-
                     <div>
                         <label for="ride-dark-time" class="block text-xs font-semibold text-[#6C6C70] uppercase tracking-wider mb-1.5">
                             Wann wurde es dunkel? <span class="text-gray-400 font-normal normal-case">(optional)</span>
@@ -371,13 +362,8 @@
                     <h3 class="text-sm font-bold text-[#1C1C1E] flex items-center gap-2 mb-1">
                         <span>👑</span> Admin-Verwaltung
                     </h3>
-                    <p class="text-xs text-[#6C6C70] leading-relaxed">Hier kannst du gemeinsame Trailnamen für die gesamte Gruppe anlegen, umbenennen und alle Fahrer sehen.</p>
+                    <p class="text-xs text-[#6C6C70] leading-relaxed">Hier kannst du gemeinsame Trailnamen für die gesamte Gruppe verwalten und eine Übersicht aller Fahrer sehen.</p>
                 </div>
-
-                <form onsubmit="adminAddTrail(event)" class="flex gap-2">
-                    <input type="text" id="admin-new-trail-name" required placeholder="Neue Gruppen-Strecke..." class="flex-1 bg-white border border-amber-200 rounded-xl px-3 py-2 text-xs font-semibold text-[#1C1C1E] placeholder-gray-400 focus:outline-none focus:ring-2 focus:ring-amber-400">
-                    <button type="submit" class="bg-amber-500 hover:bg-amber-600 text-white text-xs font-bold px-3.5 py-2 rounded-xl transition shrink-0">+ Anlegen</button>
-                </form>
 
                 <div>
                     <h4 class="text-xs font-bold text-[#1C1C1E] uppercase tracking-wider mb-2">Alle Gruppen-Strecken (umbenennen / löschen)</h4>
@@ -545,7 +531,6 @@
 
         // Temporärer Formular-Status
         var selectedTrailIds = [];
-        var selectedCompanionIds = [];
         var selectedWeather = 'Sonnig';
         var editingRideId = null;
         var currentRankingMode = 'me';
@@ -906,15 +891,26 @@
             const count = appState.rides.length;
             const badge = document.getElementById('total-rides-badge');
             badge.textContent = count + (count === 1 ? ' Fahrt' : ' Fahrten');
+        }
 
-            const userLabel = document.getElementById('header-user-label');
-            if (userLabel) {
-                if (currentUser && currentUser.email) {
-                    const uname = currentUser.email.split('@')[0];
-                    const roleBadge = isCurrentUserAdmin() ? ' 👑' : '';
-                    userLabel.textContent = 'Angemeldet als @' + uname + roleBadge;
-                } else {
-                    userLabel.textContent = 'Dein MTB Logbuch';
+        // Alle Bike-Dropdowns synchronisieren
+        function populateBikeSelects() {
+            const selectIds = ['filter-log-bike', 'filter-rank-bike', 'ride-bike'];
+            for (var s = 0; s < selectIds.length; s++) {
+                const el = document.getElementById(selectIds[s]);
+                if (!el) continue;
+                const currentVal = el.value;
+                const isFilter = (selectIds[s] !== 'ride-bike');
+                var html = isFilter ? '<option value="ALL">Alle Bikes</option>' : '';
+
+                for (var i = 0; i < appState.bikes.length; i++) {
+                    const bike = appState.bikes[i];
+                    html += '<option value="' + escapeHtml(bike.id) + '">' + escapeHtml(bike.name) + ' (' + escapeHtml(bike.type) + ')</option>';
+                }
+                el.innerHTML = html;
+
+                if (currentVal && (currentVal === 'ALL' || getBikeById(currentVal))) {
+                    el.value = currentVal;
                 }
             }
         }
@@ -1096,47 +1092,117 @@
                 dateInput.value = getTodayISO();
             }
             renderTrailChips();
-            renderCompanionChips();
             renderWeatherButtons();
             updateSelectedTrailsCount();
         }
 
-        function toggleCompanion(uid) {
-            const idx = selectedCompanionIds.indexOf(uid);
-            if (idx === -1) {
-                selectedCompanionIds.push(uid);
-            } else {
-                selectedCompanionIds.splice(idx, 1);
+        function countSelectedTrail(trailId) {
+            var count = 0;
+            for (var i = 0; i < selectedTrailIds.length; i++) {
+                if (selectedTrailIds[i] === trailId) count++;
             }
-            renderCompanionChips();
+            return count;
         }
 
-        function renderCompanionChips() {
-            const container = document.getElementById('ride-companions-container');
-            if (!container) return;
-
-            const others = [];
-            for (var i = 0; i < allProfilesCache.length; i++) {
-                const pr = allProfilesCache[i];
-                if (!currentUser || pr.id !== currentUser.id) {
-                    others.push(pr);
+        function changeTrailCount(trailId, delta) {
+            if (delta > 0) {
+                selectedTrailIds.push(trailId);
+            } else if (delta < 0) {
+                const idx = selectedTrailIds.indexOf(trailId);
+                if (idx !== -1) {
+                    selectedTrailIds.splice(idx, 1);
                 }
             }
+            document.getElementById('trail-error-hint').classList.add('hidden');
+            renderTrailChips();
+            updateSelectedTrailsCount();
+        }
 
-            if (others.length === 0) {
-                container.innerHTML = '<p class="text-xs text-[#6C6C70]">Keine weiteren Fahrer registriert.</p>';
+        function updateSelectedTrailsCount() {
+            const el = document.getElementById('selected-trails-count');
+            if (!el) return;
+            const total = selectedTrailIds.length;
+            el.textContent = total + (total === 1 ? ' Abfahrt' : ' Abfahrten');
+        }
+
+        function renderTrailChips() {
+            const container = document.getElementById('trail-chips-container');
+            if (!container) return;
+
+            if (appState.trails.length === 0) {
+                container.innerHTML = '<p class="text-xs text-[#6C6C70]">Noch keine Strecken angelegt. Füge unten direkt eine hinzu!</p>';
                 return;
             }
 
             var html = '';
-            for (var j = 0; j < others.length; j++) {
-                const pr = others[j];
-                const isSelected = selectedCompanionIds.indexOf(pr.id) !== -1;
-                const cls = isSelected
-                    ? 'bg-[#007AFF] text-white border-[#007AFF] shadow-sm'
+            for (var i = 0; i < appState.trails.length; i++) {
+                const tr = appState.trails[i];
+                const cnt = countSelectedTrail(tr.id);
+                const diffBadge = tr.difficulty ? ' ' + getDifficultyBadge(tr.difficulty) : '';
+
+                if (cnt > 0) {
+                    html += '<div class="inline-flex items-center gap-1.5 bg-emerald-500 text-white rounded-xl px-2 py-1 text-xs font-semibold shadow-sm">' +
+                        '<button type="button" onclick="changeTrailCount(\'' + escapeHtml(tr.id) + '\', -1)" class="w-5 h-5 rounded-lg bg-emerald-600/80 hover:bg-emerald-700 flex items-center justify-center font-bold">−</button>' +
+                        '<span class="px-1">' + cnt + '× ' + escapeHtml(tr.name) + diffBadge + '</span>' +
+                        '<button type="button" onclick="changeTrailCount(\'' + escapeHtml(tr.id) + '\', 1)" class="w-5 h-5 rounded-lg bg-emerald-600/80 hover:bg-emerald-700 flex items-center justify-center font-bold">+</button>' +
+                    '</div>';
+                } else {
+                    html += '<button type="button" onclick="changeTrailCount(\'' + escapeHtml(tr.id) + '\', 1)" class="inline-flex items-center gap-1 bg-[#F2F2F7] hover:bg-gray-200 text-[#1C1C1E] border border-gray-200 rounded-xl px-3 py-1.5 text-xs font-semibold transition">' +
+                        escapeHtml(tr.name) + diffBadge +
+                    '</button>';
+                }
+            }
+            container.innerHTML = html;
+        }
+
+        function addInlineTrail() {
+            const input = document.getElementById('inline-trail-name');
+            const name = input.value.trim();
+            if (!name) return;
+
+            const newTrail = {
+                id: generateId('trail'),
+                name: name,
+                region: '',
+                difficulty: ''
+            };
+            appState.trails.push(newTrail);
+            selectedTrailIds.push(newTrail.id);
+            saveData();
+            if (sb && currentUser) {
+                sb.from('trails').insert({
+                    id: newTrail.id,
+                    user_id: currentUser.id,
+                    name: newTrail.name,
+                    region: '',
+                    difficulty: ''
+                }).then(function(res) {
+                    if (res.error) showToast('Cloud-Fehler (Strecke): ' + res.error.message, true);
+                });
+            }
+
+            input.value = '';
+            document.getElementById('trail-error-hint').classList.add('hidden');
+            renderTrailChips();
+            updateSelectedTrailsCount();
+            showToast('Strecke hinzugefügt');
+        }
+
+        function renderWeatherButtons() {
+            const container = document.getElementById('weather-buttons');
+            if (!container) return;
+
+            var html = '';
+            for (var i = 0; i < WEATHER_OPTIONS.length; i++) {
+                const w = WEATHER_OPTIONS[i];
+                const isActive = (selectedWeather === w.id);
+                const cls = isActive
+                    ? 'bg-emerald-500 text-white border-emerald-500 shadow-sm'
                     : 'bg-[#F2F2F7] text-[#3C3C43] border-gray-200 hover:bg-gray-200';
-                html += '<button type="button" onclick="toggleCompanion(\'' + escapeHtml(pr.id) + '\')" class="inline-flex items-center gap-1.5 rounded-xl px-3 py-1.5 text-xs font-semibold border transition ' + cls + '">' +
-                    (isSelected ? '✓ ' : '+ ') + escapeHtml(pr.display_name || 'Fahrer') +
+
+                html += '<button type="button" onclick="selectWeather(\'' + escapeHtml(w.id) + '\')" class="flex flex-col items-center justify-center py-2.5 px-1 rounded-xl border transition ' + cls + '">' +
+                    '<span class="text-lg leading-none mb-1">' + w.icon + '</span>' +
+                    '<span class="text-[10px] font-semibold truncate w-full text-center">' + w.label + '</span>' +
                 '</button>';
             }
             container.innerHTML = html;
@@ -1217,7 +1283,7 @@
             appState.rides.push(newRide);
             saveData();
             if (sb && currentUser) {
-                const ridesToInsert = [{
+                sb.from('rides').insert({
                     id: newRide.id,
                     user_id: currentUser.id,
                     date: newRide.date,
@@ -1226,22 +1292,7 @@
                     weather: newRide.weather,
                     dark_time: newRide.darkTime,
                     notes: newRide.notes
-                }];
-
-                for (var c = 0; c < selectedCompanionIds.length; c++) {
-                    ridesToInsert.push({
-                        id: generateId('ride'),
-                        user_id: selectedCompanionIds[c],
-                        date: newRide.date,
-                        bike_id: null,
-                        trail_ids: newRide.trailIds,
-                        weather: newRide.weather,
-                        dark_time: newRide.darkTime,
-                        notes: (newRide.notes ? newRide.notes + ' ' : '') + '(mit ' + (appState.userName || 'Freund') + ')'
-                    });
-                }
-
-                sb.from('rides').insert(ridesToInsert).then(function(res) {
+                }).then(function(res) {
                     if (res.error) {
                         console.error('Supabase Insert-Fehler (rides):', res.error);
                         showToast('Cloud-Fehler: ' + res.error.message, true);
@@ -1250,7 +1301,6 @@
             }
 
             selectedTrailIds = [];
-            selectedCompanionIds = [];
             selectedWeather = 'Sonnig';
             document.getElementById('ride-dark-time').value = '';
             document.getElementById('ride-notes').value = '';
@@ -1591,81 +1641,42 @@
             if (allTrailsCache.length === 0) {
                 trailsEl.innerHTML = '<p class="text-xs text-[#6C6C70] py-2">Noch keine Strecken vorhanden.</p>';
             } else {
-                var atHtml = '';
+                var html = '';
                 for (var i = 0; i < allTrailsCache.length; i++) {
                     const tr = allTrailsCache[i];
-                    atHtml += '<div class="flex items-center gap-2 py-2">' +
+                    html += '<div class="flex items-center gap-2 py-2">' +
                         '<input type="text" id="admin-trail-input-' + escapeHtml(tr.id) + '" value="' + escapeHtml(tr.name) + '" class="flex-1 bg-white border border-amber-200 rounded-lg px-2.5 py-1.5 text-xs font-semibold text-[#1C1C1E] focus:outline-none focus:ring-2 focus:ring-amber-400">' +
-                        '<button type="button" onclick="adminRenameTrail(\'' + escapeHtml(tr.id) + '\')" class="bg-amber-500 hover:bg-amber-600 text-white text-[11px] font-bold px-2.5 py-1.5 rounded-lg transition shrink-0">Speichern</button>' +
-                        '<button type="button" onclick="confirmDeleteTrail(\'' + escapeHtml(tr.id) + '\')" class="text-gray-400 hover:text-rose-500 p-1 rounded-lg transition shrink-0">' +
+                        '<button type="button" onclick="adminRenameTrail(\'' + escapeHtml(tr.id) + '\')" class="bg-amber-500 hover:bg-amber-600 text-white text-xs font-bold px-2.5 py-1.5 rounded-lg transition shrink-0">Speichern</button>' +
+                        '<button type="button" onclick="confirmDeleteTrail(\'' + escapeHtml(tr.id) + '\')" class="text-gray-400 hover:text-rose-500 p-1 rounded-lg transition shrink-0" title="Löschen">' +
                             '<svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"></path></svg>' +
                         '</button>' +
                     '</div>';
                 }
-                trailsEl.innerHTML = atHtml;
+                trailsEl.innerHTML = html;
             }
         }
 
         const usersEl = document.getElementById('admin-users-list');
         if (usersEl) {
+            const rideCountByUid = {};
+            for (var r = 0; r < allRidesCache.length; r++) {
+                const uid = allRidesCache[r].user_id;
+                rideCountByUid[uid] = (rideCountByUid[uid] || 0) + 1;
+            }
             if (allProfilesCache.length === 0) {
-                usersEl.innerHTML = '<p class="text-xs text-[#6C6C70] py-2">Keine Fahrer gefunden.</p>';
+                usersEl.innerHTML = '<p class="text-xs text-[#6C6C70] py-2">Noch keine Fahrer gefunden.</p>';
             } else {
-                const rideCountByUid = {};
-                for (var r = 0; r < allRidesCache.length; r++) {
-                    const uid = allRidesCache[r].user_id;
-                    rideCountByUid[uid] = (rideCountByUid[uid] || 0) + 1;
-                }
                 var uHtml = '';
                 for (var p = 0; p < allProfilesCache.length; p++) {
                     const pr = allProfilesCache[p];
                     const cnt = rideCountByUid[pr.id] || 0;
                     uHtml += '<div class="flex items-center justify-between py-2">' +
-                        '<span class="text-xs font-semibold text-[#1C1C1E]">' + escapeHtml(pr.display_name || 'Fahrer') + '</span>' +
-                        '<span class="text-[11px] font-bold text-amber-700 bg-amber-100 px-2 py-0.5 rounded-full">' + cnt + (cnt === 1 ? ' Fahrt' : ' Fahrten') + '</span>' +
+                        '<span class="text-xs font-semibold text-[#1C1C1E]">' + escapeHtml(pr.display_name) + '</span>' +
+                        '<span class="text-[11px] font-medium text-[#6C6C70] bg-white px-2 py-0.5 rounded-full border border-amber-200">' + cnt + (cnt === 1 ? ' Fahrt' : ' Fahrten') + '</span>' +
                     '</div>';
                 }
                 usersEl.innerHTML = uHtml;
             }
-        }
-    }
-
-    function adminAddTrail(event) {
-        event.preventDefault();
-        const input = document.getElementById('admin-new-trail-name');
-        const name = input.value.trim();
-        if (!name) return;
-
-        const newTrail = {
-            id: generateId('trail'),
-            name: name,
-            region: '',
-            difficulty: ''
-        };
-        appState.trails.push(newTrail);
-        allTrailsCache.push(newTrail);
-        saveData();
-
-        if (sb && currentUser) {
-            sb.from('trails').insert({
-                id: newTrail.id,
-                user_id: currentUser.id,
-                name: newTrail.name,
-                region: '',
-                difficulty: ''
-            }).then(function(res) {
-                if (res.error) {
-                    showToast('Cloud-Fehler: ' + res.error.message, true);
-                } else {
-                    input.value = '';
-                    showToast('Gruppen-Strecke angelegt!');
-                    loadCloudData();
-                }
-            });
-        } else {
-            input.value = '';
-            renderAdminPanel();
-            showToast('Strecke angelegt!');
         }
     }
 
