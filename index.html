@@ -1,0 +1,1567 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+    <meta charset="UTF-8">
+    <!-- iOS Web-App / PWA Meta-Tags für Vollbild & Safe-Area -->
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="default">
+    <meta name="apple-mobile-web-app-title" content="TrailLog">
+    <meta name="theme-color" content="#F2F2F7">
+    
+    <title>TrailLog – MTB Tracker</title>
+    
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['-apple-system', 'BlinkMacSystemFont', 'Inter', 'Segoe UI', 'Roboto', 'sans-serif']
+                    },
+                    colors: {
+                        iosbg: '#F2F2F7',
+                        ioscard: '#FFFFFF',
+                        iostext: '#1C1C1E',
+                        iosmuted: '#6C6C70',
+                        emeraldaccent: '#10B981',
+                        emeralddark: '#059669',
+                        iosblue: '#007AFF'
+                    }
+                }
+            }
+        };
+    </script>
+    
+    <style>
+        /* Grundlayout & iOS Safe-Area Support */
+        body {
+            background-color: #F2F2F7;
+            color: #1C1C1E;
+            -webkit-tap-highlight-color: transparent;
+            padding-top: env(safe-area-inset-top);
+            padding-bottom: calc(5.75rem + env(safe-area-inset-bottom));
+        }
+
+        /* Subtile iOS-Schatten */
+        .ios-card {
+            background-color: #FFFFFF;
+            border-radius: 16px;
+            box-shadow: 0 2px 10px rgba(0, 0, 0, 0.04), 0 0 1px rgba(0, 0, 0, 0.06);
+        }
+
+        /* Bottom Nav mit Safe Area */
+        .bottom-nav {
+            padding-bottom: env(safe-area-inset-bottom);
+            box-shadow: 0 -1px 12px rgba(0, 0, 0, 0.05);
+        }
+
+        /* Helle Formular-Controls auf iOS */
+        input[type="date"],
+        input[type="time"] {
+            color-scheme: light;
+        }
+
+        /* Weiche Übergänge für Tab-Wechsel */
+        .tab-section {
+            display: none;
+            animation: fadeIn 0.2s ease-out;
+        }
+        .tab-section.active {
+            display: block;
+        }
+
+        @keyframes fadeIn {
+            from { opacity: 0; transform: translateY(4px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+    </style>
+</head>
+<body class="min-h-screen antialiased selection:bg-emerald-500 selection:text-white">
+
+    <!-- Header -->
+    <header class="sticky top-0 z-30 bg-[#F2F2F7]/90 backdrop-blur-xl border-b border-black/5 px-4 py-3 flex items-center justify-between">
+        <div class="flex items-center gap-3">
+            <div class="w-10 h-10 rounded-2xl bg-gradient-to-br from-emerald-500 to-emerald-600 flex items-center justify-center shadow-md shadow-emerald-500/25">
+                <!-- Inline SVG Mountain Bike Icon -->
+                <svg class="w-5 h-5 text-white" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+                    <circle cx="5.5" cy="17.5" r="3.5"></circle>
+                    <circle cx="18.5" cy="17.5" r="3.5"></circle>
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M15 6a1 1 0 100-2 1 1 0 000 2zm-3 11.5L14 10l-3.5-2.5L7 11m5 6.5h-4"></path>
+                </svg>
+            </div>
+            <div>
+                <h1 class="text-lg font-bold tracking-tight text-[#1C1C1E] leading-tight">TrailLog</h1>
+                <p class="text-xs font-medium text-[#6C6C70]">Dein MTB Logbuch</p>
+            </div>
+        </div>
+        <div>
+            <span id="total-rides-badge" class="inline-flex items-center px-3 py-1 rounded-full text-xs font-semibold bg-emerald-500/15 text-emerald-700">
+                0 Fahrten
+            </span>
+        </div>
+    </header>
+
+    <!-- Hauptbereich -->
+    <main class="max-w-lg mx-auto px-4 pt-4">
+
+        <!-- ==========================================
+             TAB 1: LOGBUCH
+        =========================================== -->
+        <section id="tab-logbuch" class="tab-section active">
+            <!-- Filter-Leiste -->
+            <div class="mb-4 space-y-2.5">
+                <h2 class="text-lg font-bold text-[#1C1C1E]">Ausfahrten</h2>
+                <div class="flex items-center gap-2">
+                    <select id="filter-log-bike" onchange="renderLogbuch()" class="flex-1 bg-white border border-gray-200 text-[#1C1C1E] text-sm font-medium rounded-xl px-3 py-2 shadow-sm focus:outline-none focus:ring-2 focus:ring-emerald-500">
+                        <option value="ALL">Alle Bikes</option>
+                    </select>
+                    <select id="filter-log-weather" onchange="renderLogbuch()" class="flex-1 bg-white border border-gray-200 text-[#1C1C1E] text-sm font-medium rounded-xl px-3 py-2 shadow-sm focus:outline-none focus:ring-2 focus:ring-emerald-500">
+                        <option value="ALL">Alle Wetter</option>
+                        <option value="Sonnig">☀️ Sonnig</option>
+                        <option value="Bewölkt">☁️ Bewölkt</option>
+                        <option value="Regen">🌧️ Regen</option>
+                        <option value="Schlammig">💩 Schlamm</option>
+                        <option value="Schnee">❄️ Schnee</option>
+                    </select>
+                </div>
+            </div>
+
+            <!-- Liste der Ausfahrten -->
+            <div id="rides-list" class="space-y-3.5 pb-4">
+                <!-- Dynamisch per JS befüllt -->
+            </div>
+        </section>
+
+        <!-- ==========================================
+             TAB 2: NEUE AUSFAHRT (+ Neu)
+        =========================================== -->
+        <section id="tab-neu" class="tab-section">
+            <h2 id="form-section-title" class="text-lg font-bold text-[#1C1C1E] mb-3">Neue Ausfahrt</h2>
+            
+            <form id="new-ride-form" onsubmit="saveNewRide(event)" class="space-y-4 pb-6">
+                
+                <!-- Datum & Bike Card -->
+                <div class="ios-card p-4 space-y-4">
+                    <div>
+                        <label for="ride-date" class="block text-xs font-semibold text-[#6C6C70] uppercase tracking-wider mb-1.5">Datum</label>
+                        <input type="date" id="ride-date" required class="w-full bg-[#F2F2F7] border border-gray-200 rounded-xl px-3.5 py-3 text-[#1C1C1E] text-sm font-medium focus:outline-none focus:ring-2 focus:ring-emerald-500 focus:bg-white transition">
+                    </div>
+
+                    <div>
+                        <label for="ride-bike" class="block text-xs font-semibold text-[#6C6C70] uppercase tracking-wider mb-1.5">Fahrrad</label>
+                        <select id="ride-bike" required class="w-full bg-[#F2F2F7] border border-gray-200 rounded-xl px-3.5 py-3 text-[#1C1C1E] text-sm font-medium focus:outline-none focus:ring-2 focus:ring-emerald-500 focus:bg-white transition">
+                            <!-- Dynamisch befüllt -->
+                        </select>
+                    </div>
+                </div>
+
+                <!-- Strecken Auswahl Card -->
+                <div class="ios-card p-4">
+                    <div class="flex items-center justify-between mb-2.5">
+                        <label class="block text-xs font-semibold text-[#6C6C70] uppercase tracking-wider">Gefahrene Strecken</label>
+                        <span id="selected-trails-count" class="text-xs font-semibold text-emerald-600">0 gewählt</span>
+                    </div>
+
+                    <!-- Chips für Mehrfachauswahl -->
+                    <div id="trail-chips-container" class="flex flex-wrap gap-2 mb-3">
+                        <!-- Dynamisch befüllt -->
+                    </div>
+                    <p class="text-[11px] text-[#6C6C70] mb-2">Tipp: Tippe auf eine Strecke, um sie hinzuzufügen, und nutze <b>+ / −</b> für mehrere Abfahrten.</p>
+                    <p id="trail-error-hint" class="hidden text-xs font-medium text-rose-600 mb-3">Bitte wähle mindestens eine Strecke aus.</p>
+
+                    <!-- Direktes Input-Feld für spontane Strecke -->
+                    <div class="pt-3 border-t border-gray-100">
+                        <label for="inline-trail-name" class="block text-[11px] font-semibold text-[#6C6C70] mb-1.5">+ Spontane Strecke hinzufügen</label>
+                        <div class="flex gap-2">
+                            <input type="text" id="inline-trail-name" placeholder="z. B. Abendrunde Kamm" class="flex-1 bg-[#F2F2F7] border border-gray-200 rounded-xl px-3 py-2.5 text-sm text-[#1C1C1E] placeholder-gray-400 focus:outline-none focus:ring-2 focus:ring-emerald-500 focus:bg-white transition">
+                            <button type="button" onclick="addInlineTrail()" class="bg-emerald-500 hover:bg-emerald-600 active:scale-95 text-white text-sm font-semibold rounded-xl px-4 py-2.5 transition shrink-0">
+                                + Neu
+                            </button>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Witterung Card -->
+                <div class="ios-card p-4">
+                    <label class="block text-xs font-semibold text-[#6C6C70] uppercase tracking-wider mb-2.5">Witterung</label>
+                    <div id="weather-buttons" class="grid grid-cols-5 gap-1.5">
+                        <!-- Dynamisch per JS initialisiert -->
+                    </div>
+                </div>
+
+                <!-- Dunkelheit & Notizen Card -->
+                <div class="ios-card p-4 space-y-4">
+                    <div>
+                        <label for="ride-dark-time" class="block text-xs font-semibold text-[#6C6C70] uppercase tracking-wider mb-1.5">
+                            Wann wurde es dunkel? <span class="text-gray-400 font-normal normal-case">(optional)</span>
+                        </label>
+                        <div class="flex items-center gap-2">
+                            <input type="time" id="ride-dark-time" class="flex-1 bg-[#F2F2F7] border border-gray-200 rounded-xl px-3.5 py-3 text-[#1C1C1E] text-sm font-medium focus:outline-none focus:ring-2 focus:ring-emerald-500 focus:bg-white transition">
+                            <button type="button" onclick="clearDarkTime()" class="px-3.5 py-3 bg-[#F2F2F7] hover:bg-gray-200 text-[#6C6C70] rounded-xl text-xs font-semibold transition">
+                                Löschen
+                            </button>
+                        </div>
+                    </div>
+
+                    <div>
+                        <label for="ride-notes" class="block text-xs font-semibold text-[#6C6C70] uppercase tracking-wider mb-1.5">
+                            Notizen <span class="text-gray-400 font-normal normal-case">(optional)</span>
+                        </label>
+                        <textarea id="ride-notes" rows="3" placeholder="z. B. Trail war griffig, Dämpferdruck geprüft..." class="w-full bg-[#F2F2F7] border border-gray-200 rounded-xl px-3.5 py-2.5 text-[#1C1C1E] text-sm placeholder-gray-400 focus:outline-none focus:ring-2 focus:ring-emerald-500 focus:bg-white transition"></textarea>
+                    </div>
+                </div>
+
+                <!-- Speichern Button -->
+                <button type="submit" id="save-ride-btn" class="w-full bg-gradient-to-r from-emerald-500 to-emerald-600 hover:from-emerald-600 hover:to-emerald-700 active:scale-[0.98] text-white font-bold py-4 rounded-2xl shadow-lg shadow-emerald-500/25 transition text-base">
+                    Ausfahrt speichern
+                </button>
+                <button type="button" id="cancel-edit-btn" onclick="cancelEditRide()" class="hidden w-full bg-[#E5E5EA] hover:bg-gray-300 text-[#1C1C1E] font-semibold py-3.5 rounded-2xl transition text-sm">
+                    Bearbeitung abbrechen
+                </button>
+            </form>
+        </section>
+
+        <!-- ==========================================
+             TAB 3: RANGLISTE
+        =========================================== -->
+        <section id="tab-rangliste" class="tab-section">
+            <div class="mb-3 flex items-center justify-between gap-3">
+                <h2 class="text-lg font-bold text-[#1C1C1E]">Rangliste</h2>
+                <select id="filter-rank-bike" onchange="renderRangliste()" class="bg-white border border-gray-200 text-[#1C1C1E] text-sm font-medium rounded-xl px-3.5 py-2 shadow-sm focus:outline-none focus:ring-2 focus:ring-emerald-500">
+                    <option value="ALL">Alle Bikes</option>
+                </select>
+            </div>
+
+            <!-- iOS Segmented Control: Meine Rangliste vs. Freunde-Vergleich -->
+            <div class="bg-gray-200/80 p-1 rounded-xl grid grid-cols-2 gap-1 mb-4">
+                <button type="button" id="seg-btn-me" onclick="switchRankingMode('me')" class="py-2 px-3 rounded-lg text-xs font-bold bg-white text-[#1C1C1E] shadow-sm transition">
+                    Meine Rangliste
+                </button>
+                <button type="button" id="seg-btn-friends" onclick="switchRankingMode('friends')" class="py-2 px-3 rounded-lg text-xs font-bold text-[#6C6C70] hover:text-[#1C1C1E] transition">
+                    Freunde-Vergleich
+                </button>
+            </div>
+
+            <!-- Ansicht 1: Eigene Rangliste -->
+            <div id="ranking-list" class="space-y-3 pb-4">
+                <!-- Dynamisch per JS befüllt -->
+            </div>
+
+            <!-- Ansicht 2: Freunde-Vergleich -->
+            <div id="friends-compare-container" class="hidden space-y-4 pb-6">
+                <!-- Dynamisch per JS befüllt -->
+            </div>
+        </section>
+
+        <!-- ==========================================
+             TAB 4: VERWALTUNG (Bikes, Strecken, Backup)
+        =========================================== -->
+        <section id="tab-verwaltung" class="tab-section space-y-5 pb-8">
+            <h2 class="text-lg font-bold text-[#1C1C1E]">Verwaltung</h2>
+            
+            <!-- Bereich: Meine Fahrräder -->
+            <div class="ios-card p-4">
+                <h3 class="text-sm font-bold text-[#1C1C1E] mb-3 flex items-center gap-2">
+                    <span>🚲</span> Meine Fahrräder
+                </h3>
+                <form onsubmit="addBike(event)" class="space-y-2.5 mb-4">
+                    <input type="text" id="new-bike-name" required placeholder="Name / Modell (z. B. Orbea Rise H15)" class="w-full bg-[#F2F2F7] border border-gray-200 rounded-xl px-3.5 py-2.5 text-sm text-[#1C1C1E] placeholder-gray-400 focus:outline-none focus:ring-2 focus:ring-emerald-500 focus:bg-white transition">
+                    <div class="flex gap-2">
+                        <select id="new-bike-type" class="flex-1 bg-[#F2F2F7] border border-gray-200 rounded-xl px-3 py-2.5 text-sm font-medium text-[#1C1C1E] focus:outline-none focus:ring-2 focus:ring-emerald-500">
+                            <option value="E-MTB">E-MTB</option>
+                            <option value="Enduro">Enduro</option>
+                            <option value="Trail">Trail</option>
+                            <option value="Hardtail">Hardtail</option>
+                            <option value="Bio-Bike">Bio-Bike</option>
+                        </select>
+                        <button type="submit" class="bg-emerald-500 hover:bg-emerald-600 text-white text-sm font-semibold px-4 py-2.5 rounded-xl transition shrink-0">
+                            + Hinzufügen
+                        </button>
+                    </div>
+                </form>
+                <div id="manage-bikes-list" class="divide-y divide-gray-100">
+                    <!-- Dynamisch per JS befüllt -->
+                </div>
+            </div>
+
+            <!-- Bereich: Meine Strecken -->
+            <div class="ios-card p-4">
+                <h3 class="text-sm font-bold text-[#1C1C1E] mb-3 flex items-center gap-2">
+                    <span>🌲</span> Meine Strecken
+                </h3>
+                <form onsubmit="addTrail(event)" class="space-y-2.5 mb-4">
+                    <input type="text" id="new-trail-name" required placeholder="Streckenname (z. B. Hometrail Nord)" class="w-full bg-[#F2F2F7] border border-gray-200 rounded-xl px-3.5 py-2.5 text-sm text-[#1C1C1E] placeholder-gray-400 focus:outline-none focus:ring-2 focus:ring-emerald-500 focus:bg-white transition">
+                    <div class="flex gap-2">
+                        <input type="text" id="new-trail-region" placeholder="Region / Ort" class="flex-1 bg-[#F2F2F7] border border-gray-200 rounded-xl px-3 py-2.5 text-sm text-[#1C1C1E] placeholder-gray-400 focus:outline-none focus:ring-2 focus:ring-emerald-500 focus:bg-white transition">
+                        <select id="new-trail-diff" class="w-24 bg-[#F2F2F7] border border-gray-200 rounded-xl px-2.5 py-2.5 text-sm font-medium text-[#1C1C1E] focus:outline-none focus:ring-2 focus:ring-emerald-500">
+                            <option value="">Grad</option>
+                            <option value="S0">S0</option>
+                            <option value="S1">S1</option>
+                            <option value="S2">S2</option>
+                            <option value="S3">S3</option>
+                            <option value="S4">S4</option>
+                        </select>
+                        <button type="submit" class="bg-emerald-500 hover:bg-emerald-600 text-white text-sm font-semibold px-4 py-2.5 rounded-xl transition shrink-0">
+                            + Neu
+                        </button>
+                    </div>
+                </form>
+                <div id="manage-trails-list" class="divide-y divide-gray-100">
+                    <!-- Dynamisch per JS befüllt -->
+                </div>
+            </div>
+
+            <!-- Bereich: Backup & Freunde-Austausch -->
+            <div class="ios-card p-4 space-y-4">
+                <div>
+                    <h3 class="text-sm font-bold text-[#1C1C1E] flex items-center gap-2 mb-1">
+                        <span>💾</span> Backup & Freunde-Austausch
+                    </h3>
+                    <p class="text-xs text-[#6C6C70] leading-relaxed">Alle Daten bleiben lokal auf deinem iPhone. Exportiere deine JSON-Datei für ein Backup oder um sie mit Freunden zu teilen.</p>
+                </div>
+
+                <!-- Dein Name für den Export -->
+                <div>
+                    <label for="user-name-input" class="block text-xs font-semibold text-[#6C6C70] uppercase tracking-wider mb-1.5">Dein Anzeigename (für Export & Vergleich)</label>
+                    <input type="text" id="user-name-input" placeholder="z. B. Max" onchange="saveUserName()" class="w-full bg-[#F2F2F7] border border-gray-200 rounded-xl px-3.5 py-2.5 text-sm font-medium text-[#1C1C1E] focus:outline-none focus:ring-2 focus:ring-emerald-500 focus:bg-white transition">
+                </div>
+                
+                <div class="grid grid-cols-1 gap-2.5">
+                    <button type="button" onclick="exportBackup()" class="w-full bg-emerald-50 hover:bg-emerald-100 text-emerald-700 border border-emerald-200 text-sm font-semibold py-3 rounded-xl flex items-center justify-center gap-2 transition">
+                        <span>⬇️ Meine Daten exportieren (JSON)</span>
+                    </button>
+                    
+                    <label class="w-full bg-[#F2F2F7] hover:bg-gray-200 text-[#1C1C1E] border border-gray-200 text-sm font-semibold py-3 rounded-xl flex items-center justify-center gap-2 cursor-pointer transition">
+                        <span>⬆️ Eigenes Backup wiederherstellen (JSON)</span>
+                        <input type="file" id="import-file-input" accept=".json,application/json" onchange="importBackup(event)" class="hidden">
+                    </label>
+                </div>
+
+                <!-- Trenner: Freunde importieren -->
+                <div class="pt-3 border-t border-gray-100 space-y-3">
+                    <h4 class="text-xs font-bold text-[#1C1C1E] uppercase tracking-wider flex items-center gap-1.5">
+                        <span>👥</span> Freunde-Daten importieren
+                    </h4>
+                    <input type="text" id="friend-name-override" placeholder="Name des Freundes (optional, sonst aus Datei)" class="w-full bg-[#F2F2F7] border border-gray-200 rounded-xl px-3.5 py-2.5 text-sm text-[#1C1C1E] placeholder-gray-400 focus:outline-none focus:ring-2 focus:ring-[#007AFF] focus:bg-white transition">
+
+                    <div class="grid grid-cols-1 gap-2">
+                        <label class="w-full bg-[#007AFF]/10 hover:bg-[#007AFF]/15 text-[#007AFF] border border-[#007AFF]/20 text-sm font-semibold py-3 rounded-xl flex items-center justify-center gap-2 cursor-pointer transition">
+                            <span>📥 Freundes-Daten importieren (JSON)</span>
+                            <input type="file" id="import-friend-input" accept=".json,application/json" onchange="importFriendData(event)" class="hidden">
+                        </label>
+                    </div>
+
+                    <!-- Liste der importierten Freunde -->
+                    <div class="pt-1">
+                        <p class="text-[11px] font-semibold text-[#6C6C70] uppercase tracking-wider mb-1.5">Importierte Freunde</p>
+                        <div id="manage-friends-list" class="divide-y divide-gray-100">
+                            <!-- Dynamisch per JS befüllt -->
+                        </div>
+                    </div>
+                </div>
+                
+                <div class="pt-2 border-t border-gray-100">
+                    <button type="button" onclick="openConfirmModal('Alle Daten zurücksetzen?', 'Möchtest du wirklich alle Bikes, Strecken, Ausfahrten und Freunde löschen?', resetAllData)" class="w-full text-rose-600 hover:bg-rose-50 text-xs font-semibold py-2.5 rounded-xl transition">
+                        Alle Daten löschen
+                    </button>
+                </div>
+            </div>
+        </section>
+
+    </main>
+
+    <!-- Fixe Bottom Navigation Bar (Heller iOS Style) -->
+    <nav class="bottom-nav fixed bottom-0 left-0 right-0 z-40 bg-white/90 backdrop-blur-xl border-t border-gray-200/80">
+        <div class="max-w-lg mx-auto grid grid-cols-4 h-16">
+            <button type="button" onclick="switchTab('logbuch')" data-tab="logbuch" class="nav-btn flex flex-col items-center justify-center gap-1 text-emerald-600 transition">
+                <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M4 6h16M4 10h16M4 14h16M4 18h16"></path>
+                </svg>
+                <span class="text-[10px] font-semibold">Logbuch</span>
+            </button>
+
+            <button type="button" onclick="switchTab('neu')" data-tab="neu" class="nav-btn flex flex-col items-center justify-center gap-1 text-gray-400 hover:text-gray-600 transition">
+                <div class="w-7 h-7 -mt-0.5 rounded-full bg-emerald-500/15 flex items-center justify-center">
+                    <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M12 4v16m8-8H4"></path>
+                    </svg>
+                </div>
+                <span class="text-[10px] font-semibold">+ Neu</span>
+            </button>
+
+            <button type="button" onclick="switchTab('rangliste')" data-tab="rangliste" class="nav-btn flex flex-col items-center justify-center gap-1 text-gray-400 hover:text-gray-600 transition">
+                <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M9 19v-6a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2a2 2 0 002-2zm0 0V9a2 2 0 012-2h2a2 2 0 012 2v10m-6 0a2 2 0 002 2h2a2 2 0 002-2m0 0V5a2 2 0 012-2h2a2 2 0 012 2v14a2 2 0 01-2 2h-2a2 2 0 01-2-2z"></path>
+                </svg>
+                <span class="text-[10px] font-semibold">Rangliste</span>
+            </button>
+
+            <button type="button" onclick="switchTab('verwaltung')" data-tab="verwaltung" class="nav-btn flex flex-col items-center justify-center gap-1 text-gray-400 hover:text-gray-600 transition">
+                <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M10.325 4.317c.426-1.756 2.924-1.756 3.35 0a1.724 1.724 0 002.573 1.066c1.543-.94 3.31.826 2.37 2.37a1.724 1.724 0 001.065 2.572c1.756.426 1.756 2.924 0 3.35a1.724 1.724 0 00-1.066 2.573c.94 1.543-.826 3.31-2.37 2.37a1.724 1.724 0 00-2.572 1.065c-.426 1.756-2.924 1.756-3.35 0a1.724 1.724 0 00-2.573-1.066c-1.543.94-3.31-.826-2.37-2.37a1.724 1.724 0 00-1.065-2.572c-1.756-.426-1.756-2.924 0-3.35a1.724 1.724 0 001.066-2.573c-.94-1.543.826-3.31 2.37-2.37.996.608 2.296.07 2.572-1.065z"></path>
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"></path>
+                </svg>
+                <span class="text-[10px] font-semibold">Verwaltung</span>
+            </button>
+        </div>
+    </nav>
+
+    <!-- Bestätigungs-Modal (Ersatz für native confirm()) -->
+    <div id="confirm-modal" class="hidden fixed inset-0 z-50 bg-black/35 backdrop-blur-sm flex items-center justify-center p-4">
+        <div class="bg-white rounded-2xl max-w-xs w-full p-5 shadow-2xl space-y-4 text-center">
+            <h3 id="confirm-modal-title" class="text-base font-bold text-[#1C1C1E]">Bestätigen</h3>
+            <p id="confirm-modal-text" class="text-sm text-[#6C6C70] leading-relaxed"></p>
+            <div class="flex gap-2.5 pt-1">
+                <button type="button" onclick="closeConfirmModal()" class="flex-1 bg-[#F2F2F7] hover:bg-gray-200 text-[#1C1C1E] font-semibold py-2.5 rounded-xl text-sm transition">
+                    Abbrechen
+                </button>
+                <button type="button" id="confirm-modal-action-btn" class="flex-1 bg-rose-600 hover:bg-rose-700 text-white font-semibold py-2.5 rounded-xl text-sm transition">
+                    Löschen
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Toast Notification -->
+    <div id="toast" class="fixed top-20 left-1/2 -translate-x-1/2 z-50 hidden text-white text-sm font-semibold px-4 py-2.5 rounded-full shadow-lg transition-opacity duration-200">
+        Gespeichert!
+    </div>
+
+    <!-- JavaScript (Ausschließlich var und const, KEIN let) -->
+    <script>
+        const STORAGE_KEY = 'traillog_light_ios_v1';
+
+        const WEATHER_OPTIONS = [
+            { id: 'Sonnig', icon: '☀️', label: 'Sonnig' },
+            { id: 'Bewölkt', icon: '☁️', label: 'Bewölkt' },
+            { id: 'Regen', icon: '🌧️', label: 'Regen' },
+            { id: 'Schlammig', icon: '💩', label: 'Schlamm' },
+            { id: 'Schnee', icon: '❄️', label: 'Schnee' }
+        ];
+
+        var appState = {
+            userName: 'Ich',
+            bikes: [],
+            trails: [],
+            rides: [],
+            friends: []
+        };
+
+        // Temporärer Formular-Status
+        var selectedTrailIds = [];
+        var selectedWeather = 'Sonnig';
+        var editingRideId = null;
+        var currentRankingMode = 'me';
+        var pendingConfirmCallback = null;
+
+        // Initiale leere Datenstruktur
+        function getDefaultData() {
+            return {
+                userName: 'Ich',
+                bikes: [],
+                trails: [],
+                rides: [],
+                friends: []
+            };
+        }
+
+        // Daten laden & speichern
+        function loadData() {
+            try {
+                const raw = localStorage.getItem(STORAGE_KEY);
+                if (raw) {
+                    const parsed = JSON.parse(raw);
+                    if (parsed && Array.isArray(parsed.bikes) && Array.isArray(parsed.trails) && Array.isArray(parsed.rides)) {
+                        appState = parsed;
+                        if (!appState.userName) appState.userName = 'Ich';
+                        if (!Array.isArray(appState.friends)) appState.friends = [];
+                        return;
+                    }
+                }
+            } catch (e) {
+                console.error('Fehler beim Laden aus localStorage:', e);
+            }
+            appState = getDefaultData();
+            saveData();
+        }
+
+        function saveData() {
+            try {
+                localStorage.setItem(STORAGE_KEY, JSON.stringify(appState));
+            } catch (e) {
+                console.error('Fehler beim Speichern in localStorage:', e);
+                showToast('Speicherfehler!', true);
+            }
+        }
+
+        // Hilfsfunktionen
+        function generateId(prefix) {
+            return prefix + '_' + Date.now() + '_' + Math.floor(Math.random() * 1000);
+        }
+
+        function getTodayISO() {
+            const d = new Date();
+            const year = d.getFullYear();
+            const month = String(d.getMonth() + 1).padStart(2, '0');
+            const day = String(d.getDate()).padStart(2, '0');
+            return year + '-' + month + '-' + day;
+        }
+
+        function formatDateDE(isoDate) {
+            if (!isoDate) return '';
+            const parts = isoDate.split('-');
+            if (parts.length !== 3) return isoDate;
+            return parts[2] + '.' + parts[1] + '.' + parts[0];
+        }
+
+        function getBikeById(id) {
+            for (var i = 0; i < appState.bikes.length; i++) {
+                if (appState.bikes[i].id === id) return appState.bikes[i];
+            }
+            return null;
+        }
+
+        function getTrailById(id) {
+            for (var i = 0; i < appState.trails.length; i++) {
+                if (appState.trails[i].id === id) return appState.trails[i];
+            }
+            return null;
+        }
+
+        function getWeatherIcon(weatherId) {
+            for (var i = 0; i < WEATHER_OPTIONS.length; i++) {
+                if (WEATHER_OPTIONS[i].id === weatherId) return WEATHER_OPTIONS[i].icon;
+            }
+            return '🌤️';
+        }
+
+        function getDifficultyBadge(difficulty) {
+            if (!difficulty) return '';
+            var cls = 'bg-gray-100 text-gray-700 border-gray-200';
+            if (difficulty === 'S0') cls = 'bg-emerald-100 text-emerald-800 border-emerald-200';
+            else if (difficulty === 'S1') cls = 'bg-blue-100 text-blue-800 border-blue-200';
+            else if (difficulty === 'S2') cls = 'bg-rose-100 text-rose-800 border-rose-200';
+            else if (difficulty === 'S3') cls = 'bg-gray-900 text-white border-gray-900';
+            else if (difficulty === 'S4') cls = 'bg-purple-100 text-purple-800 border-purple-200';
+            return '<span class="inline-flex items-center px-1.5 py-0.5 rounded-md text-[10px] font-bold border ' + cls + '">' + escapeHtml(difficulty) + '</span>';
+        }
+
+        function escapeHtml(text) {
+            if (!text) return '';
+            return String(text)
+                .replace(/&/g, '&amp;')
+                .replace(/</g, '&lt;')
+                .replace(/>/g, '&gt;')
+                .replace(/"/g, '&quot;')
+                .replace(/'/g, '&#039;');
+        }
+
+        // Toast Benachrichtigung
+        function showToast(message, isError) {
+            const toast = document.getElementById('toast');
+            toast.textContent = message;
+            toast.className = 'fixed top-20 left-1/2 -translate-x-1/2 z-50 text-white text-sm font-semibold px-4 py-2.5 rounded-full shadow-lg transition-opacity duration-200 ' + (isError ? 'bg-rose-600' : 'bg-emerald-600');
+            toast.classList.remove('hidden');
+            setTimeout(function() {
+                toast.classList.add('hidden');
+            }, 2400);
+        }
+
+        // Bestätigungs-Modal
+        function openConfirmModal(title, text, callback) {
+            document.getElementById('confirm-modal-title').textContent = title;
+            document.getElementById('confirm-modal-text').textContent = text;
+            pendingConfirmCallback = callback;
+            document.getElementById('confirm-modal').classList.remove('hidden');
+        }
+
+        function closeConfirmModal() {
+            document.getElementById('confirm-modal').classList.add('hidden');
+            pendingConfirmCallback = null;
+        }
+
+        document.getElementById('confirm-modal-action-btn').addEventListener('click', function() {
+            if (typeof pendingConfirmCallback === 'function') {
+                pendingConfirmCallback();
+            }
+            closeConfirmModal();
+        });
+
+        // Navigation / Tabs
+        function switchTab(tabName) {
+            const sections = document.querySelectorAll('.tab-section');
+            for (var i = 0; i < sections.length; i++) {
+                sections[i].classList.remove('active');
+            }
+            const target = document.getElementById('tab-' + tabName);
+            if (target) {
+                target.classList.add('active');
+            }
+
+            const buttons = document.querySelectorAll('.nav-btn');
+            for (var j = 0; j < buttons.length; j++) {
+                const btn = buttons[j];
+                if (btn.getAttribute('data-tab') === tabName) {
+                    btn.classList.remove('text-gray-400');
+                    btn.classList.add('text-emerald-600');
+                } else {
+                    btn.classList.remove('text-emerald-600');
+                    btn.classList.add('text-gray-400');
+                }
+            }
+
+            if (tabName === 'logbuch') renderLogbuch();
+            if (tabName === 'neu') renderNewRideForm();
+            if (tabName === 'rangliste') renderRangliste();
+            if (tabName === 'verwaltung') renderVerwaltung();
+
+            window.scrollTo(0, 0);
+        }
+
+        // Header Statistik aktualisieren
+        function updateHeaderStats() {
+            const count = appState.rides.length;
+            const badge = document.getElementById('total-rides-badge');
+            badge.textContent = count + (count === 1 ? ' Fahrt' : ' Fahrten');
+        }
+
+        // Alle Bike-Dropdowns synchronisieren
+        function populateBikeSelects() {
+            const selectIds = ['filter-log-bike', 'filter-rank-bike', 'ride-bike'];
+            for (var s = 0; s < selectIds.length; s++) {
+                const el = document.getElementById(selectIds[s]);
+                if (!el) continue;
+                const currentVal = el.value;
+                const isFilter = (selectIds[s] !== 'ride-bike');
+                var html = isFilter ? '<option value="ALL">Alle Bikes</option>' : '';
+
+                for (var i = 0; i < appState.bikes.length; i++) {
+                    const bike = appState.bikes[i];
+                    html += '<option value="' + escapeHtml(bike.id) + '">' + escapeHtml(bike.name) + ' (' + escapeHtml(bike.type) + ')</option>';
+                }
+                el.innerHTML = html;
+
+                if (currentVal && (currentVal === 'ALL' || getBikeById(currentVal))) {
+                    el.value = currentVal;
+                }
+            }
+        }
+
+        // ==========================================
+        // TAB 1: LOGBUCH RENDERN
+        // ==========================================
+        function renderLogbuch() {
+            populateBikeSelects();
+            updateHeaderStats();
+
+            const filterBikeId = document.getElementById('filter-log-bike').value;
+            const filterWeather = document.getElementById('filter-log-weather').value;
+            const listEl = document.getElementById('rides-list');
+
+            const sortedRides = appState.rides.slice().sort(function(a, b) {
+                return (b.date || '').localeCompare(a.date || '');
+            });
+
+            const filtered = [];
+            for (var i = 0; i < sortedRides.length; i++) {
+                const r = sortedRides[i];
+                const matchBike = (filterBikeId === 'ALL' || r.bikeId === filterBikeId);
+                const matchWeather = (filterWeather === 'ALL' || r.weather === filterWeather);
+                if (matchBike && matchWeather) {
+                    filtered.push(r);
+                }
+            }
+
+            if (filtered.length === 0) {
+                listEl.innerHTML = '<div class="ios-card p-8 text-center">' +
+                    '<p class="text-[#6C6C70] text-sm mb-3">Keine Ausfahrten gefunden.</p>' +
+                    '<button type="button" onclick="switchTab(\'neu\')" class="bg-emerald-500 hover:bg-emerald-600 text-white text-sm font-semibold px-4 py-2.5 rounded-xl transition">Erste Ausfahrt eintragen</button>' +
+                    '</div>';
+                return;
+            }
+
+            var html = '';
+            for (var j = 0; j < filtered.length; j++) {
+                const ride = filtered[j];
+                const bike = getBikeById(ride.bikeId);
+                const bikeLabel = bike ? bike.name : 'Gelöschtes Bike';
+                const weatherIcon = getWeatherIcon(ride.weather);
+
+                var trailsHtml = '';
+                const rideTrailCounts = {};
+                const rideTrailOrder = [];
+                for (var t = 0; t < ride.trailIds.length; t++) {
+                    const tid = ride.trailIds[t];
+                    if (!rideTrailCounts[tid]) {
+                        rideTrailCounts[tid] = 0;
+                        rideTrailOrder.push(tid);
+                    }
+                    rideTrailCounts[tid] += 1;
+                }
+                for (var u = 0; u < rideTrailOrder.length; u++) {
+                    const tid = rideTrailOrder[u];
+                    const cnt = rideTrailCounts[tid];
+                    const tr = getTrailById(tid);
+                    const trName = tr ? tr.name : 'Unbekannte Strecke';
+                    const countPrefix = cnt > 1 ? '<span class="font-extrabold">' + cnt + '×</span> ' : '';
+                    const diffBadge = (tr && tr.difficulty) ? ' ' + getDifficultyBadge(tr.difficulty) : '';
+                    trailsHtml += '<span class="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-xs font-semibold bg-emerald-50 text-emerald-700 border border-emerald-100">' + countPrefix + escapeHtml(trName) + diffBadge + '</span>';
+                }
+
+                var darkTimeHtml = '';
+                if (ride.darkTime) {
+                    darkTimeHtml = '<div class="inline-flex items-center gap-1.5 text-xs font-medium text-indigo-700 bg-indigo-50 border border-indigo-100 px-2.5 py-1 rounded-lg">' +
+                        '<span>🌙</span><span>Dunkel ab ' + escapeHtml(ride.darkTime) + '</span></div>';
+                }
+
+                var notesHtml = '';
+                if (ride.notes) {
+                    notesHtml = '<p class="text-xs text-[#3C3C43] bg-[#F2F2F7] rounded-xl p-3 mt-3 leading-relaxed">' + escapeHtml(ride.notes) + '</p>';
+                }
+
+                html += '<div class="ios-card p-4">' +
+                    '<div class="flex items-start justify-between gap-2 mb-2.5">' +
+                        '<div class="flex flex-wrap items-center gap-2">' +
+                            '<span class="text-sm font-bold text-[#1C1C1E]">' + formatDateDE(ride.date) + '</span>' +
+                            '<span class="text-xs font-medium px-2.5 py-0.5 rounded-full bg-gray-100 text-[#6C6C70]">' + escapeHtml(bikeLabel) + '</span>' +
+                        '</div>' +
+                        '<div class="flex items-center gap-1">' +
+                            '<button type="button" onclick="editRide(\'' + escapeHtml(ride.id) + '\')" class="text-gray-400 hover:text-emerald-600 p-1 rounded-lg transition" title="Ausfahrt bearbeiten">' +
+                                '<svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M15.232 5.232l3.536 3.536m-2.036-5.036a2.5 2.5 0 113.536 3.536L6.5 21.036H3v-3.572L16.732 3.732z"></path></svg>' +
+                            '</button>' +
+                            '<button type="button" onclick="confirmDeleteRide(\'' + escapeHtml(ride.id) + '\')" class="text-gray-400 hover:text-rose-500 p-1 rounded-lg transition" title="Ausfahrt löschen">' +
+                                '<svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"></path></svg>' +
+                            '</button>' +
+                        '</div>' +
+                    '</div>' +
+                    '<div class="flex flex-wrap gap-1.5 mb-2.5">' + trailsHtml + '</div>' +
+                    '<div class="flex flex-wrap items-center gap-2">' +
+                        '<div class="inline-flex items-center gap-1.5 text-xs font-medium text-[#3C3C43] bg-[#F2F2F7] px-2.5 py-1 rounded-lg">' +
+                            '<span>' + weatherIcon + '</span><span>' + escapeHtml(ride.weather) + '</span>' +
+                        '</div>' +
+                        darkTimeHtml +
+                    '</div>' +
+                    notesHtml +
+                '</div>';
+            }
+
+            listEl.innerHTML = html;
+        }
+
+        function confirmDeleteRide(rideId) {
+            openConfirmModal(
+                'Ausfahrt löschen?',
+                'Möchtest du diesen Eintrag wirklich aus deinem Logbuch entfernen?',
+                function() {
+                    const updated = [];
+                    for (var i = 0; i < appState.rides.length; i++) {
+                        if (appState.rides[i].id !== rideId) updated.push(appState.rides[i]);
+                    }
+                    appState.rides = updated;
+                    saveData();
+                    renderLogbuch();
+                    showToast('Ausfahrt gelöscht');
+                }
+            );
+        }
+
+        function editRide(rideId) {
+            var found = null;
+            for (var i = 0; i < appState.rides.length; i++) {
+                if (appState.rides[i].id === rideId) {
+                    found = appState.rides[i];
+                    break;
+                }
+            }
+            if (!found) return;
+
+            editingRideId = found.id;
+            selectedTrailIds = Array.isArray(found.trailIds) ? found.trailIds.slice() : [];
+            selectedWeather = found.weather || 'Sonnig';
+
+            switchTab('neu');
+
+            document.getElementById('ride-date').value = found.date || getTodayISO();
+            if (found.bikeId) {
+                document.getElementById('ride-bike').value = found.bikeId;
+            }
+            document.getElementById('ride-dark-time').value = found.darkTime || '';
+            document.getElementById('ride-notes').value = found.notes || '';
+        }
+
+        function cancelEditRide() {
+            editingRideId = null;
+            selectedTrailIds = [];
+            selectedWeather = 'Sonnig';
+            document.getElementById('ride-date').value = getTodayISO();
+            document.getElementById('ride-dark-time').value = '';
+            document.getElementById('ride-notes').value = '';
+            switchTab('logbuch');
+        }
+
+        // ==========================================
+        // TAB 2: NEUE AUSFAHRT (+ Neu)
+        // ==========================================
+        function renderNewRideForm() {
+            populateBikeSelects();
+            const titleEl = document.getElementById('form-section-title');
+            const saveBtn = document.getElementById('save-ride-btn');
+            const cancelBtn = document.getElementById('cancel-edit-btn');
+            if (editingRideId) {
+                if (titleEl) titleEl.textContent = 'Ausfahrt bearbeiten';
+                if (saveBtn) saveBtn.textContent = 'Änderungen speichern';
+                if (cancelBtn) cancelBtn.classList.remove('hidden');
+            } else {
+                if (titleEl) titleEl.textContent = 'Neue Ausfahrt';
+                if (saveBtn) saveBtn.textContent = 'Ausfahrt speichern';
+                if (cancelBtn) cancelBtn.classList.add('hidden');
+            }
+            const dateInput = document.getElementById('ride-date');
+            if (dateInput && !dateInput.value) {
+                dateInput.value = getTodayISO();
+            }
+            renderTrailChips();
+            renderWeatherButtons();
+            updateSelectedTrailsCount();
+        }
+
+        function countSelectedTrail(trailId) {
+            var count = 0;
+            for (var i = 0; i < selectedTrailIds.length; i++) {
+                if (selectedTrailIds[i] === trailId) count++;
+            }
+            return count;
+        }
+
+        function changeTrailCount(trailId, delta) {
+            if (delta > 0) {
+                selectedTrailIds.push(trailId);
+            } else if (delta < 0) {
+                const idx = selectedTrailIds.indexOf(trailId);
+                if (idx !== -1) {
+                    selectedTrailIds.splice(idx, 1);
+                }
+            }
+            document.getElementById('trail-error-hint').classList.add('hidden');
+            renderTrailChips();
+            updateSelectedTrailsCount();
+        }
+
+        function updateSelectedTrailsCount() {
+            const el = document.getElementById('selected-trails-count');
+            if (!el) return;
+            const total = selectedTrailIds.length;
+            el.textContent = total + (total === 1 ? ' Abfahrt' : ' Abfahrten');
+        }
+
+        function renderTrailChips() {
+            const container = document.getElementById('trail-chips-container');
+            if (!container) return;
+
+            if (appState.trails.length === 0) {
+                container.innerHTML = '<p class="text-xs text-[#6C6C70]">Noch keine Strecken angelegt. Füge unten direkt eine hinzu!</p>';
+                return;
+            }
+
+            var html = '';
+            for (var i = 0; i < appState.trails.length; i++) {
+                const tr = appState.trails[i];
+                const cnt = countSelectedTrail(tr.id);
+                const diffBadge = tr.difficulty ? ' ' + getDifficultyBadge(tr.difficulty) : '';
+
+                if (cnt > 0) {
+                    html += '<div class="inline-flex items-center gap-1.5 bg-emerald-500 text-white rounded-xl px-2 py-1 text-xs font-semibold shadow-sm">' +
+                        '<button type="button" onclick="changeTrailCount(\'' + escapeHtml(tr.id) + '\', -1)" class="w-5 h-5 rounded-lg bg-emerald-600/80 hover:bg-emerald-700 flex items-center justify-center font-bold">−</button>' +
+                        '<span class="px-1">' + cnt + '× ' + escapeHtml(tr.name) + diffBadge + '</span>' +
+                        '<button type="button" onclick="changeTrailCount(\'' + escapeHtml(tr.id) + '\', 1)" class="w-5 h-5 rounded-lg bg-emerald-600/80 hover:bg-emerald-700 flex items-center justify-center font-bold">+</button>' +
+                    '</div>';
+                } else {
+                    html += '<button type="button" onclick="changeTrailCount(\'' + escapeHtml(tr.id) + '\', 1)" class="inline-flex items-center gap-1 bg-[#F2F2F7] hover:bg-gray-200 text-[#1C1C1E] border border-gray-200 rounded-xl px-3 py-1.5 text-xs font-semibold transition">' +
+                        escapeHtml(tr.name) + diffBadge +
+                    '</button>';
+                }
+            }
+            container.innerHTML = html;
+        }
+
+        function addInlineTrail() {
+            const input = document.getElementById('inline-trail-name');
+            const name = input.value.trim();
+            if (!name) return;
+
+            const newTrail = {
+                id: generateId('trail'),
+                name: name,
+                region: '',
+                difficulty: ''
+            };
+            appState.trails.push(newTrail);
+            selectedTrailIds.push(newTrail.id);
+            saveData();
+
+            input.value = '';
+            document.getElementById('trail-error-hint').classList.add('hidden');
+            renderTrailChips();
+            updateSelectedTrailsCount();
+            showToast('Strecke hinzugefügt');
+        }
+
+        function renderWeatherButtons() {
+            const container = document.getElementById('weather-buttons');
+            if (!container) return;
+
+            var html = '';
+            for (var i = 0; i < WEATHER_OPTIONS.length; i++) {
+                const w = WEATHER_OPTIONS[i];
+                const isActive = (selectedWeather === w.id);
+                const cls = isActive
+                    ? 'bg-emerald-500 text-white border-emerald-500 shadow-sm'
+                    : 'bg-[#F2F2F7] text-[#3C3C43] border-gray-200 hover:bg-gray-200';
+
+                html += '<button type="button" onclick="selectWeather(\'' + escapeHtml(w.id) + '\')" class="flex flex-col items-center justify-center py-2.5 px-1 rounded-xl border transition ' + cls + '">' +
+                    '<span class="text-lg leading-none mb-1">' + w.icon + '</span>' +
+                    '<span class="text-[10px] font-semibold truncate w-full text-center">' + w.label + '</span>' +
+                '</button>';
+            }
+            container.innerHTML = html;
+        }
+
+        function selectWeather(weatherId) {
+            selectedWeather = weatherId;
+            renderWeatherButtons();
+        }
+
+        function clearDarkTime() {
+            document.getElementById('ride-dark-time').value = '';
+        }
+
+        function saveNewRide(event) {
+            event.preventDefault();
+
+            if (selectedTrailIds.length === 0) {
+                document.getElementById('trail-error-hint').classList.remove('hidden');
+                showToast('Bitte mindestens eine Strecke wählen', true);
+                return;
+            }
+
+            const dateVal = document.getElementById('ride-date').value || getTodayISO();
+            const bikeVal = document.getElementById('ride-bike').value;
+            const darkTimeVal = document.getElementById('ride-dark-time').value;
+            const notesVal = document.getElementById('ride-notes').value.trim();
+
+            if (editingRideId) {
+                for (var i = 0; i < appState.rides.length; i++) {
+                    if (appState.rides[i].id === editingRideId) {
+                        appState.rides[i] = {
+                            id: editingRideId,
+                            date: dateVal,
+                            bikeId: bikeVal,
+                            trailIds: selectedTrailIds.slice(),
+                            weather: selectedWeather,
+                            darkTime: darkTimeVal,
+                            notes: notesVal
+                        };
+                        break;
+                    }
+                }
+                editingRideId = null;
+                saveData();
+                selectedTrailIds = [];
+                selectedWeather = 'Sonnig';
+                document.getElementById('ride-dark-time').value = '';
+                document.getElementById('ride-notes').value = '';
+                updateHeaderStats();
+                showToast('Änderungen gespeichert!');
+                switchTab('logbuch');
+                return;
+            }
+
+            appState.rides.push({
+                id: generateId('ride'),
+                date: dateVal,
+                bikeId: bikeVal,
+                trailIds: selectedTrailIds.slice(),
+                weather: selectedWeather,
+                darkTime: darkTimeVal,
+                notes: notesVal
+            });
+            saveData();
+
+            selectedTrailIds = [];
+            selectedWeather = 'Sonnig';
+            document.getElementById('ride-dark-time').value = '';
+            document.getElementById('ride-notes').value = '';
+            updateHeaderStats();
+            showToast('Ausfahrt gespeichert!');
+            switchTab('logbuch');
+        }
+
+        // ==========================================
+        // TAB 3: RANGLISTE & FREUNDE-VERGLEICH
+        // ==========================================
+        function switchRankingMode(mode) {
+            currentRankingMode = mode;
+            const btnMe = document.getElementById('seg-btn-me');
+            const btnFriends = document.getElementById('seg-btn-friends');
+            const listMe = document.getElementById('ranking-list');
+            const listFriends = document.getElementById('friends-compare-container');
+            const filterBike = document.getElementById('filter-rank-bike');
+
+            if (mode === 'me') {
+                btnMe.className = 'py-2 px-3 rounded-lg text-xs font-bold bg-white text-[#1C1C1E] shadow-sm transition';
+                btnFriends.className = 'py-2 px-3 rounded-lg text-xs font-bold text-[#6C6C70] hover:text-[#1C1C1E] transition';
+                listMe.classList.remove('hidden');
+                listFriends.classList.add('hidden');
+                if (filterBike) filterBike.classList.remove('hidden');
+                renderRangliste();
+            } else {
+                btnFriends.className = 'py-2 px-3 rounded-lg text-xs font-bold bg-white text-[#1C1C1E] shadow-sm transition';
+                btnMe.className = 'py-2 px-3 rounded-lg text-xs font-bold text-[#6C6C70] hover:text-[#1C1C1E] transition';
+                listMe.classList.add('hidden');
+                listFriends.classList.remove('hidden');
+                if (filterBike) filterBike.classList.add('hidden');
+                renderFriendsComparison();
+            }
+        }
+
+        function renderRangliste() {
+            populateBikeSelects();
+            if (currentRankingMode === 'friends') {
+                renderFriendsComparison();
+                return;
+            }
+
+            const filterBikeId = document.getElementById('filter-rank-bike').value;
+            const listEl = document.getElementById('ranking-list');
+            const counts = {};
+
+            for (var i = 0; i < appState.rides.length; i++) {
+                const r = appState.rides[i];
+                if (filterBikeId !== 'ALL' && r.bikeId !== filterBikeId) continue;
+                for (var t = 0; t < r.trailIds.length; t++) {
+                    const tid = r.trailIds[t];
+                    counts[tid] = (counts[tid] || 0) + 1;
+                }
+            }
+
+            const items = [];
+            for (var j = 0; j < appState.trails.length; j++) {
+                const tr = appState.trails[j];
+                const cnt = counts[tr.id] || 0;
+                if (cnt > 0) {
+                    items.push({ trail: tr, count: cnt });
+                }
+            }
+
+            items.sort(function(a, b) {
+                if (b.count !== a.count) return b.count - a.count;
+                return a.trail.name.localeCompare(b.trail.name);
+            });
+
+            if (items.length === 0) {
+                listEl.innerHTML = '<div class="ios-card p-8 text-center">' +
+                    '<p class="text-[#6C6C70] text-sm">Noch keine Strecken für diesen Filter gefahren.</p>' +
+                '</div>';
+                return;
+            }
+
+            const maxCount = items[0].count;
+            var html = '';
+            for (var k = 0; k < items.length; k++) {
+                const item = items[k];
+                const pct = Math.round((item.count / maxCount) * 100);
+                var rankBadge = '#' + (k + 1);
+                if (k === 0) rankBadge = '🥇';
+                else if (k === 1) rankBadge = '🥈';
+                else if (k === 2) rankBadge = '🥉';
+
+                const diffBadge = item.trail.difficulty ? ' ' + getDifficultyBadge(item.trail.difficulty) : '';
+
+                html += '<div class="ios-card p-4 space-y-2">' +
+                    '<div class="flex items-center justify-between gap-2">' +
+                        '<div class="flex items-center gap-2.5 min-w-0">' +
+                            '<span class="text-base font-bold w-6 text-center shrink-0">' + rankBadge + '</span>' +
+                            '<div class="min-w-0">' +
+                                '<div class="text-sm font-bold text-[#1C1C1E] truncate">' + escapeHtml(item.trail.name) + diffBadge + '</div>' +
+                                (item.trail.region ? '<div class="text-[11px] text-[#6C6C70] truncate">' + escapeHtml(item.trail.region) + '</div>' : '') +
+                            '</div>' +
+                        '</div>' +
+                        '<span class="text-sm font-extrabold text-emerald-600 shrink-0">' + item.count + '×</span>' +
+                    '</div>' +
+                    '<div class="w-full bg-[#F2F2F7] rounded-full h-2 overflow-hidden">' +
+                        '<div class="h-full rounded-full bg-gradient-to-r from-emerald-500 to-emerald-400 transition-all duration-500" style="width: ' + pct + '%"></div>' +
+                    '</div>' +
+                '</div>';
+            }
+
+            listEl.innerHTML = html;
+        }
+
+        function renderFriendsComparison() {
+            const container = document.getElementById('friends-compare-container');
+            if (!Array.isArray(appState.friends) || appState.friends.length === 0) {
+                container.innerHTML = '<div class="ios-card p-6 text-center space-y-3">' +
+                    '<div class="text-3xl">👥</div>' +
+                    '<h3 class="text-sm font-bold text-[#1C1C1E]">Noch keine Freunde importiert</h3>' +
+                    '<p class="text-xs text-[#6C6C70] leading-relaxed">Importiere in der Verwaltung die JSON-Datei eines Freundes, um eure Strecken direkt zu vergleichen.</p>' +
+                    '<div class="flex flex-col gap-2 pt-1">' +
+                        '<button type="button" onclick="switchTab(\'verwaltung\')" class="w-full bg-[#F2F2F7] hover:bg-gray-200 text-[#1C1C1E] text-xs font-semibold py-2.5 rounded-xl transition">Zur Verwaltung</button>' +
+                    '</div>' +
+                '</div>';
+                return;
+            }
+
+            const myCountsByKey = {};
+            const displayNamesByKey = {};
+            for (var r = 0; r < appState.rides.length; r++) {
+                const ride = appState.rides[r];
+                for (var t = 0; t < ride.trailIds.length; t++) {
+                    const tr = getTrailById(ride.trailIds[t]);
+                    if (tr && tr.name) {
+                        const key = tr.name.trim().toLowerCase();
+                        displayNamesByKey[key] = tr.name.trim();
+                        myCountsByKey[key] = (myCountsByKey[key] || 0) + 1;
+                    }
+                }
+            }
+
+            const participants = [
+                {
+                    name: appState.userName || 'Ich',
+                    isMe: true,
+                    totalRides: appState.rides.length,
+                    countsByKey: myCountsByKey
+                }
+            ];
+
+            for (var f = 0; f < appState.friends.length; f++) {
+                const friend = appState.friends[f];
+                const fCounts = {};
+                const trailCountsObj = friend.trailCounts || {};
+                const keys = Object.keys(trailCountsObj);
+                for (var k = 0; k < keys.length; k++) {
+                    const rawName = keys[k];
+                    const normKey = rawName.trim().toLowerCase();
+                    if (!displayNamesByKey[normKey]) {
+                        displayNamesByKey[normKey] = rawName.trim();
+                    }
+                    fCounts[normKey] = (fCounts[normKey] || 0) + (trailCountsObj[rawName] || 0);
+                }
+                participants.push({
+                    name: friend.name || 'Freund',
+                    isMe: false,
+                    totalRides: friend.totalRides || 0,
+                    countsByKey: fCounts
+                });
+            }
+
+            var summaryHtml = '<div class="ios-card p-4 space-y-3">' +
+                '<h3 class="text-xs font-bold text-[#6C6C70] uppercase tracking-wider">Gesamt-Ausfahrten</h3>' +
+                '<div class="grid grid-cols-' + (participants.length > 2 ? '3' : '2') + ' gap-2">';
+
+            for (var p = 0; p < participants.length; p++) {
+                const part = participants[p];
+                const cardStyle = part.isMe
+                    ? 'bg-emerald-50 border-emerald-200 text-emerald-700'
+                    : 'bg-[#007AFF]/10 border-[#007AFF]/20 text-[#007AFF]';
+                summaryHtml += '<div class="rounded-xl border p-3 text-center ' + cardStyle + '">' +
+                    '<div class="text-xl font-extrabold">' + part.totalRides + '</div>' +
+                    '<div class="text-[11px] font-semibold truncate">' + escapeHtml(part.name) + '</div>' +
+                '</div>';
+            }
+            summaryHtml += '</div></div>';
+
+            const allKeys = Object.keys(displayNamesByKey);
+            const trailRows = [];
+            for (var a = 0; a < allKeys.length; a++) {
+                const tk = allKeys[a];
+                var sum = 0;
+                for (var p2 = 0; p2 < participants.length; p2++) {
+                    sum += (participants[p2].countsByKey[tk] || 0);
+                }
+                trailRows.push({
+                    key: tk,
+                    name: displayNamesByKey[tk],
+                    total: sum
+                });
+            }
+
+            trailRows.sort(function(a, b) {
+                if (b.total !== a.total) return b.total - a.total;
+                return a.name.localeCompare(b.name);
+            });
+
+            var maxSingle = 1;
+            for (var m = 0; m < trailRows.length; m++) {
+                for (var p3 = 0; p3 < participants.length; p3++) {
+                    const c = participants[p3].countsByKey[trailRows[m].key] || 0;
+                    if (c > maxSingle) maxSingle = c;
+                }
+            }
+
+            var trailsHtml = '<div class="space-y-3">';
+            for (var rowIdx = 0; rowIdx < trailRows.length; rowIdx++) {
+                const row = trailRows[rowIdx];
+                trailsHtml += '<div class="ios-card p-4 space-y-2.5">' +
+                    '<div class="flex items-center justify-between">' +
+                        '<span class="text-sm font-bold text-[#1C1C1E]">' + escapeHtml(row.name) + '</span>' +
+                        '<span class="text-[11px] font-semibold text-[#6C6C70]">Gesamt ' + row.total + 'x</span>' +
+                    '</div>' +
+                    '<div class="space-y-2">';
+
+                for (var p4 = 0; p4 < participants.length; p4++) {
+                    const pp = participants[p4];
+                    const cnt = pp.countsByKey[row.key] || 0;
+                    const pct = Math.round((cnt / maxSingle) * 100);
+                    const barColor = pp.isMe ? 'bg-emerald-500' : 'bg-[#007AFF]';
+                    const textColor = pp.isMe ? 'text-emerald-700' : 'text-[#007AFF]';
+
+                    trailsHtml += '<div class="space-y-1">' +
+                        '<div class="flex items-center justify-between text-xs">' +
+                            '<span class="font-medium text-[#3C3C43] truncate">' + escapeHtml(pp.name) + '</span>' +
+                            '<span class="font-bold ' + textColor + '">' + cnt + 'x</span>' +
+                        '</div>' +
+                        '<div class="w-full bg-[#F2F2F7] rounded-full h-2 overflow-hidden">' +
+                            '<div class="h-full rounded-full ' + barColor + ' transition-all duration-500" style="width: ' + pct + '%"></div>' +
+                        '</div>' +
+                    '</div>';
+                }
+                trailsHtml += '</div></div>';
+            }
+            trailsHtml += '</div>';
+
+            container.innerHTML = summaryHtml + trailsHtml;
+        }
+
+        // ==========================================
+        // TAB 4: VERWALTUNG
+        // ==========================================
+        function renderVerwaltung() {
+            const userNameInput = document.getElementById('user-name-input');
+            if (userNameInput) {
+                userNameInput.value = appState.userName || 'Ich';
+            }
+            const bikesEl = document.getElementById('manage-bikes-list');
+            if (appState.bikes.length === 0) {
+                bikesEl.innerHTML = '<p class="text-xs text-[#6C6C70] py-2">Keine Fahrräder angelegt.</p>';
+            } else {
+                var bHtml = '';
+                for (var i = 0; i < appState.bikes.length; i++) {
+                    const b = appState.bikes[i];
+                    bHtml += '<div class="flex items-center justify-between py-2.5">' +
+                        '<div>' +
+                            '<span class="text-sm font-semibold text-[#1C1C1E]">' + escapeHtml(b.name) + '</span>' +
+                            '<span class="ml-2 text-[11px] font-medium text-[#6C6C70] bg-[#F2F2F7] px-2 py-0.5 rounded-full">' + escapeHtml(b.type) + '</span>' +
+                        '</div>' +
+                        '<button type="button" onclick="confirmDeleteBike(\'' + escapeHtml(b.id) + '\')" class="text-gray-400 hover:text-rose-500 p-1.5 rounded-lg transition">' +
+                            '<svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"></path></svg>' +
+                        '</button>' +
+                    '</div>';
+                }
+                bikesEl.innerHTML = bHtml;
+            }
+
+            const trailsEl = document.getElementById('manage-trails-list');
+            if (appState.trails.length === 0) {
+                trailsEl.innerHTML = '<p class="text-xs text-[#6C6C70] py-2">Keine Strecken angelegt.</p>';
+            } else {
+                var tHtml = '';
+                for (var j = 0; j < appState.trails.length; j++) {
+                    const t = appState.trails[j];
+                    const subParts = [];
+                    if (t.region) subParts.push(escapeHtml(t.region));
+                    const diffBadge = t.difficulty ? getDifficultyBadge(t.difficulty) : '';
+                    const subHtml = (subParts.length > 0 || diffBadge)
+                        ? '<div class="text-xs text-[#6C6C70] flex items-center gap-1.5 mt-0.5">' + (subParts.length > 0 ? '<span>' + subParts.join(' · ') + '</span>' : '') + diffBadge + '</div>'
+                        : '';
+
+                    tHtml += '<div class="flex items-center justify-between py-2.5">' +
+                        '<div>' +
+                            '<div class="text-sm font-semibold text-[#1C1C1E]">' + escapeHtml(t.name) + '</div>' +
+                            subHtml +
+                        '</div>' +
+                        '<button type="button" onclick="confirmDeleteTrail(\'' + escapeHtml(t.id) + '\')" class="text-gray-400 hover:text-rose-500 p-1.5 rounded-lg transition">' +
+                            '<svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"></path></svg>' +
+                        '</button>' +
+                    '</div>';
+                }
+                trailsEl.innerHTML = tHtml;
+            }
+
+            const friendsEl = document.getElementById('manage-friends-list');
+            if (friendsEl) {
+                if (!Array.isArray(appState.friends) || appState.friends.length === 0) {
+                    friendsEl.innerHTML = '<p class="text-xs text-[#6C6C70] py-2">Noch keine Freunde importiert.</p>';
+                } else {
+                    var fHtml = '';
+                    for (var f = 0; f < appState.friends.length; f++) {
+                        const fr = appState.friends[f];
+                        fHtml += '<div class="flex items-center justify-between py-2.5">' +
+                            '<div>' +
+                                '<div class="text-sm font-semibold text-[#1C1C1E]">' + escapeHtml(fr.name) + '</div>' +
+                                '<div class="text-xs text-[#6C6C70]">' + (fr.totalRides || 0) + ' Ausfahrten · Importiert ' + formatDateDE(fr.importedDate) + '</div>' +
+                            '</div>' +
+                            '<button type="button" onclick="confirmDeleteFriend(\'' + escapeHtml(fr.id) + '\')" class="text-gray-400 hover:text-rose-500 p-1.5 rounded-lg transition">' +
+                                '<svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"></path></svg>' +
+                            '</button>' +
+                        '</div>';
+                    }
+                    friendsEl.innerHTML = fHtml;
+                }
+            }
+        }
+
+        function saveUserName() {
+            const el = document.getElementById('user-name-input');
+            const val = el.value.trim();
+            appState.userName = val || 'Ich';
+            saveData();
+            showToast('Name gespeichert');
+        }
+
+        function addBike(event) {
+            event.preventDefault();
+            const nameEl = document.getElementById('new-bike-name');
+            const typeEl = document.getElementById('new-bike-type');
+            const name = nameEl.value.trim();
+            if (!name) return;
+
+            appState.bikes.push({
+                id: generateId('bike'),
+                name: name,
+                type: typeEl.value
+            });
+            saveData();
+            nameEl.value = '';
+            renderVerwaltung();
+            populateBikeSelects();
+            showToast('Fahrrad angelegt');
+        }
+
+        function confirmDeleteBike(bikeId) {
+            openConfirmModal(
+                'Fahrrad löschen?',
+                'Das Fahrrad wird entfernt. Bisherige Ausfahrten bleiben erhalten.',
+                function() {
+                    const updated = [];
+                    for (var i = 0; i < appState.bikes.length; i++) {
+                        if (appState.bikes[i].id !== bikeId) updated.push(appState.bikes[i]);
+                    }
+                    appState.bikes = updated;
+                    saveData();
+                    renderVerwaltung();
+                    populateBikeSelects();
+                    showToast('Fahrrad entfernt');
+                }
+            );
+        }
+
+        function addTrail(event) {
+            event.preventDefault();
+            const nameEl = document.getElementById('new-trail-name');
+            const regionEl = document.getElementById('new-trail-region');
+            const diffEl = document.getElementById('new-trail-diff');
+            const name = nameEl.value.trim();
+            if (!name) return;
+
+            appState.trails.push({
+                id: generateId('trail'),
+                name: name,
+                region: regionEl.value.trim(),
+                difficulty: diffEl.value
+            });
+            saveData();
+            nameEl.value = '';
+            regionEl.value = '';
+            diffEl.value = '';
+            renderVerwaltung();
+            showToast('Strecke angelegt');
+        }
+
+        function confirmDeleteTrail(trailId) {
+            openConfirmModal(
+                'Strecke löschen?',
+                'Die Strecke wird aus deiner Auswahl und der Rangliste entfernt.',
+                function() {
+                    const updated = [];
+                    for (var i = 0; i < appState.trails.length; i++) {
+                        if (appState.trails[i].id !== trailId) updated.push(appState.trails[i]);
+                    }
+                    appState.trails = updated;
+                    saveData();
+                    renderVerwaltung();
+                    showToast('Strecke entfernt');
+                }
+            );
+        }
+
+        // ==========================================
+        // BACKUP EXPORT / IMPORT / FREUNDE / RESET
+        // ==========================================
+        function buildTrailCountsFromPayload(payload) {
+            const trailNameById = {};
+            const trails = Array.isArray(payload.trails) ? payload.trails : [];
+            for (var i = 0; i < trails.length; i++) {
+                if (trails[i].id && trails[i].name) {
+                    trailNameById[trails[i].id] = trails[i].name.trim();
+                }
+            }
+            const counts = {};
+            const rides = Array.isArray(payload.rides) ? payload.rides : [];
+            for (var r = 0; r < rides.length; r++) {
+                const tids = Array.isArray(rides[r].trailIds) ? rides[r].trailIds : [];
+                for (var t = 0; t < tids.length; t++) {
+                    const name = trailNameById[tids[t]];
+                    if (name) {
+                        counts[name] = (counts[name] || 0) + 1;
+                    }
+                }
+            }
+            return counts;
+        }
+
+        function exportBackup() {
+            const exportPayload = {
+                userName: appState.userName || 'Ich',
+                exportedAt: getTodayISO(),
+                bikes: appState.bikes,
+                trails: appState.trails,
+                rides: appState.rides,
+                friends: appState.friends
+            };
+            const jsonStr = JSON.stringify(exportPayload, null, 2);
+            const blob = new Blob([jsonStr], { type: 'application/json' });
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            a.href = url;
+            a.download = 'traillog-backup-' + getTodayISO() + '.json';
+            document.body.appendChild(a);
+            a.click();
+            document.body.removeChild(a);
+            URL.revokeObjectURL(url);
+            showToast('Backup heruntergeladen');
+        }
+
+        function importBackup(event) {
+            const file = event.target.files[0];
+            if (!file) return;
+
+            const reader = new FileReader();
+            reader.onload = function(e) {
+                try {
+                    const parsed = JSON.parse(e.target.result);
+                    if (parsed && Array.isArray(parsed.bikes) && Array.isArray(parsed.trails) && Array.isArray(parsed.rides)) {
+                        const existingFriends = Array.isArray(appState.friends) ? appState.friends : [];
+                        appState = {
+                            userName: parsed.userName || appState.userName || 'Ich',
+                            bikes: parsed.bikes,
+                            trails: parsed.trails,
+                            rides: parsed.rides,
+                            friends: Array.isArray(parsed.friends) ? parsed.friends : existingFriends
+                        };
+                        saveData();
+                        renderVerwaltung();
+                        populateBikeSelects();
+                        updateHeaderStats();
+                        showToast('Backup wiederhergestellt!');
+                    } else {
+                        showToast('Ungültiges Backup-Format!', true);
+                    }
+                } catch (err) {
+                    showToast('Fehler beim Lesen der Datei!', true);
+                }
+            };
+            reader.readAsText(file);
+            event.target.value = '';
+        }
+
+        function importFriendData(event) {
+            const file = event.target.files[0];
+            if (!file) return;
+
+            const reader = new FileReader();
+            reader.onload = function(e) {
+                try {
+                    const parsed = JSON.parse(e.target.result);
+                    if (parsed && Array.isArray(parsed.rides) && Array.isArray(parsed.trails)) {
+                        const overrideInput = document.getElementById('friend-name-override');
+                        const overrideName = overrideInput ? overrideInput.value.trim() : '';
+                        const friendName = overrideName || parsed.userName || file.name.replace(/\.json$/i, '') || 'Freund';
+
+                        const friendObj = {
+                            id: generateId('friend'),
+                            name: friendName,
+                            importedDate: getTodayISO(),
+                            totalRides: parsed.rides.length,
+                            trailCounts: buildTrailCountsFromPayload(parsed)
+                        };
+
+                        if (!Array.isArray(appState.friends)) appState.friends = [];
+                        // Prüfen, ob dieser Freund (Name) bereits existiert -> aktualisieren statt doppelt anlegen
+                        var existingIndex = -1;
+                        for (var i = 0; i < appState.friends.length; i++) {
+                            if ((appState.friends[i].name || '').trim().toLowerCase() === friendName.trim().toLowerCase()) {
+                                existingIndex = i;
+                                break;
+                            }
+                        }
+                        if (existingIndex !== -1) {
+                            friendObj.id = appState.friends[existingIndex].id;
+                            appState.friends[existingIndex] = friendObj;
+                            showToast(friendName + ' aktualisiert!');
+                        } else {
+                            appState.friends.push(friendObj);
+                            showToast(friendName + ' importiert!');
+                        }
+                        saveData();
+
+                        if (overrideInput) overrideInput.value = '';
+                        renderVerwaltung();
+                    } else {
+                        showToast('Keine gültige TrailLog-JSON!', true);
+                    }
+                } catch (err) {
+                    showToast('Fehler beim Lesen der Datei!', true);
+                }
+            };
+            reader.readAsText(file);
+            event.target.value = '';
+        }
+
+        function confirmDeleteFriend(friendId) {
+            openConfirmModal(
+                'Freund entfernen?',
+                'Die importierten Vergleichsdaten dieses Freundes werden gelöscht.',
+                function() {
+                    const updated = [];
+                    for (var i = 0; i < appState.friends.length; i++) {
+                        if (appState.friends[i].id !== friendId) updated.push(appState.friends[i]);
+                    }
+                    appState.friends = updated;
+                    saveData();
+                    renderVerwaltung();
+                    showToast('Freund entfernt');
+                }
+            );
+        }
+
+        function resetAllData() {
+            appState = getDefaultData();
+            saveData();
+            selectedTrailIds = [];
+            renderVerwaltung();
+            populateBikeSelects();
+            updateHeaderStats();
+            showToast('Alle Daten gelöscht');
+        }
+
+        // App Start
+        window.onload = function() {
+            loadData();
+            renderLogbuch();
+        };
+    </script>
+</body>
+</html>
