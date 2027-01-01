@@ -136,7 +136,7 @@
             </div>
             <div>
                 <h1 class="text-lg font-bold tracking-tight text-[#1C1C1E] leading-tight">TrailLog</h1>
-                <p class="text-xs font-medium text-[#6C6C70]">Dein MTB Logbuch</p>
+                <p id="header-user-label" class="text-xs font-medium text-[#6C6C70]">Dein MTB Logbuch</p>
             </div>
         </div>
         <div>
@@ -906,26 +906,15 @@
             const count = appState.rides.length;
             const badge = document.getElementById('total-rides-badge');
             badge.textContent = count + (count === 1 ? ' Fahrt' : ' Fahrten');
-        }
 
-        // Alle Bike-Dropdowns synchronisieren
-        function populateBikeSelects() {
-            const selectIds = ['filter-log-bike', 'filter-rank-bike', 'ride-bike'];
-            for (var s = 0; s < selectIds.length; s++) {
-                const el = document.getElementById(selectIds[s]);
-                if (!el) continue;
-                const currentVal = el.value;
-                const isFilter = (selectIds[s] !== 'ride-bike');
-                var html = isFilter ? '<option value="ALL">Alle Bikes</option>' : '';
-
-                for (var i = 0; i < appState.bikes.length; i++) {
-                    const bike = appState.bikes[i];
-                    html += '<option value="' + escapeHtml(bike.id) + '">' + escapeHtml(bike.name) + ' (' + escapeHtml(bike.type) + ')</option>';
-                }
-                el.innerHTML = html;
-
-                if (currentVal && (currentVal === 'ALL' || getBikeById(currentVal))) {
-                    el.value = currentVal;
+            const userLabel = document.getElementById('header-user-label');
+            if (userLabel) {
+                if (currentUser && currentUser.email) {
+                    const uname = currentUser.email.split('@')[0];
+                    const roleBadge = isCurrentUserAdmin() ? ' 👑' : '';
+                    userLabel.textContent = 'Angemeldet als @' + uname + roleBadge;
+                } else {
+                    userLabel.textContent = 'Dein MTB Logbuch';
                 }
             }
         }
